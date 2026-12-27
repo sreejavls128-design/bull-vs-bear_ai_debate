@@ -1,0 +1,6 @@
+google-genai
+pydantic
+requests
+yfinance
+streamlit
+pandas

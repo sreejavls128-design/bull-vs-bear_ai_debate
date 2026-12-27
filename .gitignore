@@ -1,0 +1,19 @@
+# Virtual environments (keeps thousands of library files out of GitHub)
+venv/
+.venv/
+env/
+
+# Secret API keys and environment variables
+.env
+.streamlit/secrets.toml
+
+# Python cache & compiled bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# macOS system files
+.DS_Store
+
+# VS Code editor settings
+.vscode/
