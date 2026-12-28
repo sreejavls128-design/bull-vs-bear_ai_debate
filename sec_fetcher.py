@@ -1,5 +1,6 @@
 import requests
 import yfinance as yf
+import streamlit as st
 
 # Replace with your own email address
 SEC_HEADERS = {"User-Agent": "BullBearStudentProject your_email@gmail.com"}
