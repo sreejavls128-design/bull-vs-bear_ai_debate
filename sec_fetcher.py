@@ -117,15 +117,19 @@ def get_market_data(ticker: str) -> dict:
       av = requests.get(
           av_url,
           params={"function": "OVERVIEW", "symbol": symbol, "apikey": av_key},
-          timeout=6,
+          timeout=8,
       ).json()
+
+      if "Information" in av or "Note" in av or "Error Message" in av:
+        print(f"Alpha Vantage API message for {symbol}: {av}")
+
       if av.get("Name"):
         company_name = av["Name"]
-      if av.get("Sector") and av["Sector"] != "None":
+      if av.get("Sector") and av["Sector"] not in ("None", ""):
         sector = av["Sector"]
-      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-", "0"):
+      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-", "0", "0.0"):
         trailing_pe = float(av["TrailingPE"])
-      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-", "0"):
+      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-", "0", "0.0"):
         forward_pe = float(av["ForwardPE"])
     except Exception as e:
       print(f"Alpha Vantage fallback error for {symbol}: {e}")
