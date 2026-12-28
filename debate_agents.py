@@ -7,7 +7,7 @@ from google.genai.errors import APIError
 from pydantic import BaseModel, Field
 
 api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY")
-client = genai.Client(vertexai=api_key.startswith("AQ."), api_key=api_key)
+client = genai.Client(api_key=api_key)
 # Primary model + backup models in case of temporary 503 high-demand spikes
 MODELS_TO_TRY = [
     "gemini-3.5-flash-lite",
