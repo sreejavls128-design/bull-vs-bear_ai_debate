@@ -1,77 +1,37 @@
-# 🐂 vs 🐻 Bull vs. Bear AI Debate Agent
+Bull vs. Bear: Multi-Agent AI Stock Debate
 
-A multi-agent financial research system that fetches official SEC EDGAR filings and orchestrates a structured adversarial debate between a **Bull Analyst** and a **Bear Analyst**—followed by an impartial **Judge synthesis**—to produce balanced, risk-aware investment theses.
+Live App: bull-vs-bear-aidebate.streamlit.app
+An interactive financial reasoning application that pits adversarial AI equity analysts (Bull Agent vs. Bear Agent) against each other using verified SEC EDGAR 10-K filings and live valuation data, adjudicated by an independent Judge/Moderator Agent (gemini-2.5-flash).
 
----
+Key Features
 
-## 🎯 Overview
-Traditional financial summaries often suffer from confirmation bias or generic LLM hallucinations. This system enforces analytical rigor through a modular 3-step pipeline:
-1. **SEC Filing Ingestion (`sec_fetcher.py`):** Retrieves and parses official company disclosures directly from the SEC EDGAR database.
-2. **Adversarial Multi-Agent Debate (`debate_agents.py`):** Runs specialized AI agents with opposing mandates—one building the growth/upside thesis (**Bull**) and the other auditing downside risks, balance sheet vulnerabilities, and regulatory headwinds (**Bear**), before synthesizing a final verdict.
-3. **Interactive Research Dashboard (`app.py`):** Provides a Streamlit interface to select tickers, inspect grounded filing context, and compare Bull vs. Bear arguments side by side.
+• SEC EDGAR XBRL Integration: Automatically resolves ticker symbols to 10-digit CIKs and extracts audited annual (10-K) US-GAAP fundamentals (Revenue, Net Income, Operating Income, Long-Term Debt, Assets, Liabilities, and Diluted EPS).
+• Resilient Multi-Source Market Data Pipeline: Combines yfinance, fast_info, SEC Diluted EPS calculations, and HTML/API fallbacks with 1-hour Streamlit caching (@st.cache_data) to prevent rate-limiting on cloud servers.
+• Adversarial Multi-Agent Debate:
+	• Bull Analyst Agent: Constructs a data-backed investment thesis highlighting growth catalysts, margins, and balance sheet strength.
+	• Bear Analyst Agent: Challenges the valuation by stress-testing leverage, cyclical risks, and downside multiples.
+	• Judge Agent: Evaluates both arguments strictly against the underlying SEC financial facts, assigns evidence scores (1–10), and delivers a final committee verdict.
+• Raw Data Transparency: Includes an expandable JSON inspector so users can audit every metric fed into the LLM prompts.
 
----
+Tech Stack
 
-## 🛠️ Tech Stack
-* **Language:** Python 3.10+
-* **LLM & SDK:** Google Gemini / Anthropic Claude API
-* **Data Source:** SEC EDGAR API & `yfinance`
-* **Frontend / UI:** Streamlit
-* **Data Processing:** Pandas
+• Frontend & Hosting: Streamlit, Streamlit Community Cloud
+• AI & Orchestration: Google GenAI SDK (gemini-2.5-flash)
+• Financial Data & ETL: SEC EDGAR API (data.sec.gov), yfinance, requests
 
----
+Run Locally
 
-## 🚀 Quick Start (No `.env` File Required)
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/<your-username>/bull-vs-bear-ai-debate.git
-cd bull-vs-bear-ai-debate
-```
-
-### 2. Set Up a Virtual Environment & Install Dependencies
-```bash
-python3 -m venv venv
-source venv/bin/activate  # On Windows use: venv\Scripts\activate
+1. Clone the repository:bash
+git clone https://github.com/<your-username>/bull-vs-bear_ai_debate.git
+cd bull-vs-bear_ai_debate
+Use code with caution.
+2. Install dependencies:bash
 pip install -r requirements.txt
-```
-
-### 3. Configure Your API Key
-Export your API key directly in your terminal session (no `.env` file needed):
-
-**macOS / Linux:**
-```bash
-export GEMINI_API_KEY="your_actual_api_key"
-# Or if using Anthropic Claude:
-# export ANTHROPIC_API_KEY="your_actual_api_key"
-```
-
-**Windows (PowerShell):**
-```powershell
-$env:GEMINI_API_KEY="your_actual_api_key"
-```
-
-*(Note: If you configured a Streamlit sidebar input in `app.py`, you can also paste your API key directly into the web interface after launching.)*
-
-### 4. Run the Application
-```bash
+Use code with caution.
+3. Configure your API key:
+Create a .streamlit/secrets.toml file in the root directory:toml
+GEMINI_API_KEY = "your_google_ai_studio_api_key"
+Use code with caution.
+4. Launch the app:bash
 streamlit run app.py
-```
-
----
-
-## 📂 Project Structure
-```text
-bull-vs-bear-ai-debate/
-├── app.py               # Streamlit web application and UI layout
-├── debate_agents.py     # Bull, Bear, and Judge agent prompts and orchestration logic
-├── sec_fetcher.py       # SEC EDGAR API client and filing parser
-├── requirements.txt     # Python dependencies
-├── .gitignore           # Excludes virtual environments and local cache files
-└── README.md            # Project documentation
-```
-
----
-
-## ⚠️ Disclaimer
-This project is built for financial research, risk analysis, and educational purposes only. Outputs generated by AI agents do not constitute institutional investment advice.
+Use code with caution.
