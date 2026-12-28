@@ -48,7 +48,7 @@ def get_sec_fundamentals(cik: str) -> dict:
         }
   return metrics
 
-
+@st.cache_data(ttl=3600) 
 def get_market_data(ticker: str) -> dict:
   """Fetches live share price and valuation multiples via yfinance."""
   info = yf.Ticker(ticker).info
