@@ -23,7 +23,7 @@ Tech Stack
 Run Locally
 
 1. Clone the repository:bash
-git clone https://github.com/<your-username>/bull-vs-bear_ai_debate.git
+git clone https://github.com/sreejavls128-design/bull-vs-bear_ai_debate.git
 cd bull-vs-bear_ai_debate
 Use code with caution.
 2. Install dependencies:bash
