@@ -110,10 +110,14 @@ def get_market_data(ticker: str) -> dict:
       print(f"Finnhub fallback error for {symbol}: {e}")
 
   # 3. Alpha Vantage OVERVIEW fallback for Forward P/E, Sector & Company Name
-  av_key = st.secrets.get("ALPHAVANTAGE_API_KEY") or os.environ.get("ALPHAVANTAGE_API_KEY")
+  av_key = (
+      st.secrets.get("ALPHAVANTAGE_API_KEY")
+      or st.secrets.get("ALPHA_VANTAGE_API_KEY")
+      or os.environ.get("ALPHAVANTAGE_API_KEY")
+  )
   if av_key and (forward_pe is None or trailing_pe is None or sector == "N/A"):
     try:
-      av_url = "https://alphavantage.co" + "/query"
+      av_url = "https://" + "www." + "alphavantage.co/query"
       av = requests.get(
           av_url,
           params={"function": "OVERVIEW", "symbol": symbol, "apikey": av_key},
@@ -133,6 +137,7 @@ def get_market_data(ticker: str) -> dict:
         forward_pe = float(av["ForwardPE"])
     except Exception as e:
       print(f"Alpha Vantage fallback error for {symbol}: {e}")
+
 
 
   # 4. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
