@@ -64,9 +64,14 @@ def get_market_data(ticker: str) -> dict:
   except Exception:
     info = {}
 
-  # 1. Share Price & Market Cap: try .info, then .fast_info
+  company_name = info.get("longName") or symbol
+  sector = info.get("sector") or "N/A"
   price = info.get("currentPrice")
   market_cap = info.get("marketCap")
+  trailing_pe = info.get("trailingPE")
+  forward_pe = info.get("forwardPE")
+
+  # 1. Yahoo fast_info fallback for Share Price & Market Cap
   try:
     if price is None:
       price = getattr(yticker.fast_info, "last_price", None)
@@ -75,36 +80,54 @@ def get_market_data(ticker: str) -> dict:
   except Exception:
     pass
 
-  trailing_pe = info.get("trailingPE")
-  forward_pe = info.get("forwardPE")
-
-  # 2. Finnhub Fallback (if FINNHUB_API_KEY is added to Streamlit Secrets)
+  # 2. Finnhub fallback for Share Price & Trailing P/E
   finnhub_key = st.secrets.get("FINNHUB_API_KEY") or os.environ.get("FINNHUB_API_KEY")
-  if finnhub_key and (price is None or trailing_pe is None or forward_pe is None):
+  if finnhub_key and (price is None or trailing_pe is None):
     try:
       if price is None:
         q = requests.get(
-            f"https://finnhub.io{symbol}&token={finnhub_key}",
+            "https://finnhub.io",
+            params={"symbol": symbol, "token": finnhub_key},
             timeout=5,
         ).json()
         if q.get("c"):
           price = q["c"]
 
-      if trailing_pe is None or forward_pe is None:
+      if trailing_pe is None:
         m = (
             requests.get(
-                f"https://finnhub.io{symbol}&metric=all&token={finnhub_key}",
+                "https://finnhub.io",
+                params={"symbol": symbol, "metric": "all", "token": finnhub_key},
                 timeout=5,
             )
             .json()
             .get("metric", {})
         )
-        trailing_pe = trailing_pe or m.get("peBasicExclExtraTTM") or m.get("peTTM")
-        forward_pe = forward_pe or m.get("forwardPE")
+        trailing_pe = m.get("peBasicExclExtraTTM") or m.get("peTTM")
     except Exception:
       pass
 
-  # 3. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
+  # 3. Alpha Vantage OVERVIEW fallback for Forward P/E, Sector & Company Name
+  av_key = st.secrets.get("ALPHAVANTAGE_API_KEY") or os.environ.get("ALPHAVANTAGE_API_KEY")
+  if av_key and (forward_pe is None or trailing_pe is None or sector == "N/A"):
+    try:
+      av = requests.get(
+          "https://alphavantage.co",
+          params={"function": "OVERVIEW", "symbol": symbol, "apikey": av_key},
+          timeout=6,
+      ).json()
+      if av.get("Name"):
+        company_name = av["Name"]
+      if av.get("Sector") and av["Sector"] != "None":
+        sector = av["Sector"]
+      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-"):
+        trailing_pe = float(av["TrailingPE"])
+      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-"):
+        forward_pe = float(av["ForwardPE"])
+    except Exception:
+      pass
+
+  # 4. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
   if price is not None and trailing_pe is None:
     try:
       cik = get_cik_from_ticker(symbol)
@@ -116,8 +139,8 @@ def get_market_data(ticker: str) -> dict:
       pass
 
   return {
-      "company_name": info.get("longName", symbol),
-      "sector": info.get("sector", "N/A"),
+      "company_name": company_name,
+      "sector": sector,
       "current_price": round(price, 2) if price is not None else None,
       "market_cap": market_cap,
       "trailing_pe": round(trailing_pe, 2) if trailing_pe is not None else None,
@@ -126,3 +149,4 @@ def get_market_data(ticker: str) -> dict:
       "revenue_growth": info.get("revenueGrowth"),
       "business_summary": info.get("longBusinessSummary", "")[:600],
   }
+
