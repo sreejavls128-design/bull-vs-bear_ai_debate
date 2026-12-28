@@ -85,8 +85,9 @@ def get_market_data(ticker: str) -> dict:
   if finnhub_key and (price is None or trailing_pe is None):
     try:
       if price is None:
+        quote_url = "https://finnhub.io" + "/api/v1/quote"
         q = requests.get(
-            "https://finnhub.io",
+            quote_url,
             params={"symbol": symbol, "token": finnhub_key},
             timeout=5,
         ).json()
@@ -94,9 +95,10 @@ def get_market_data(ticker: str) -> dict:
           price = q["c"]
 
       if trailing_pe is None:
+        metric_url = "https://finnhub.io" + "/api/v1/stock/metric"
         m = (
             requests.get(
-                "https://finnhub.io",
+                metric_url,
                 params={"symbol": symbol, "metric": "all", "token": finnhub_key},
                 timeout=5,
             )
@@ -104,15 +106,16 @@ def get_market_data(ticker: str) -> dict:
             .get("metric", {})
         )
         trailing_pe = m.get("peBasicExclExtraTTM") or m.get("peTTM")
-    except Exception:
-      pass
+    except Exception as e:
+      print(f"Finnhub fallback error for {symbol}: {e}")
 
   # 3. Alpha Vantage OVERVIEW fallback for Forward P/E, Sector & Company Name
   av_key = st.secrets.get("ALPHAVANTAGE_API_KEY") or os.environ.get("ALPHAVANTAGE_API_KEY")
   if av_key and (forward_pe is None or trailing_pe is None or sector == "N/A"):
     try:
+      av_url = "https://alphavantage.co" + "/query"
       av = requests.get(
-          "https://alphavantage.co",
+          av_url,
           params={"function": "OVERVIEW", "symbol": symbol, "apikey": av_key},
           timeout=6,
       ).json()
@@ -120,12 +123,13 @@ def get_market_data(ticker: str) -> dict:
         company_name = av["Name"]
       if av.get("Sector") and av["Sector"] != "None":
         sector = av["Sector"]
-      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-"):
+      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-", "0"):
         trailing_pe = float(av["TrailingPE"])
-      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-"):
+      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-", "0"):
         forward_pe = float(av["ForwardPE"])
-    except Exception:
-      pass
+    except Exception as e:
+      print(f"Alpha Vantage fallback error for {symbol}: {e}")
+
 
   # 4. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
   if price is not None and trailing_pe is None:
