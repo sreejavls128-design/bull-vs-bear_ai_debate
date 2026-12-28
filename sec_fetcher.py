@@ -1,3 +1,4 @@
+import os
 import requests
 import yfinance as yf
 import streamlit as st
@@ -35,12 +36,14 @@ def get_sec_fundamentals(cik: str) -> dict:
       "LongTermDebt",
       "Assets",
       "Liabilities",
+      "EarningsPerShareDiluted",
   ]
 
   for tag in tags:
     if tag in us_gaap:
-      usd_records = us_gaap[tag].get("units", {}).get("USD", [])
-      annual_records = [r for r in usd_records if r.get("form") == "10-K"]
+      units = us_gaap[tag].get("units", {})
+      records = units.get("USD") or units.get("USD/shares") or []
+      annual_records = [r for r in records if r.get("form") == "10-K"]
       if annual_records:
         latest = annual_records[-1]
         metrics[tag] = {
@@ -49,17 +52,76 @@ def get_sec_fundamentals(cik: str) -> dict:
         }
   return metrics
 
-@st.cache_data(ttl=3600) 
+
+@st.cache_data(ttl=3600)
 def get_market_data(ticker: str) -> dict:
-  """Fetches live share price and valuation multiples via yfinance."""
-  info = yf.Ticker(ticker).info
+  """Fetches live share price and valuation multiples with cloud-safe fallbacks."""
+  symbol = ticker.upper()
+  yticker = yf.Ticker(symbol)
+
+  try:
+    info = yticker.info or {}
+  except Exception:
+    info = {}
+
+  # 1. Share Price & Market Cap: try .info, then .fast_info
+  price = info.get("currentPrice")
+  market_cap = info.get("marketCap")
+  try:
+    if price is None:
+      price = getattr(yticker.fast_info, "last_price", None)
+    if market_cap is None:
+      market_cap = getattr(yticker.fast_info, "market_cap", None)
+  except Exception:
+    pass
+
+  trailing_pe = info.get("trailingPE")
+  forward_pe = info.get("forwardPE")
+
+  # 2. Finnhub Fallback (if FINNHUB_API_KEY is added to Streamlit Secrets)
+  finnhub_key = st.secrets.get("FINNHUB_API_KEY") or os.environ.get("FINNHUB_API_KEY")
+  if finnhub_key and (price is None or trailing_pe is None):
+    try:
+      if price is None:
+        q = requests.get(
+            f"https://finnhub.io{symbol}&token={finnhub_key}",
+            timeout=5,
+        ).json()
+        if q.get("c"):
+          price = q["c"]
+
+      if trailing_pe is None:
+        m = (
+            requests.get(
+                f"https://finnhub.io{symbol}&metric=all&token={finnhub_key}",
+                timeout=5,
+            )
+            .json()
+            .get("metric", {})
+        )
+        trailing_pe = m.get("peBasicExclExtraTTM") or trailing_pe
+        forward_pe = m.get("forwardPE") or forward_pe
+    except Exception:
+      pass
+
+  # 3. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
+  if price is not None and trailing_pe is None:
+    try:
+      cik = get_cik_from_ticker(symbol)
+      sec_data = get_sec_fundamentals(cik)
+      eps = sec_data.get("EarningsPerShareDiluted", {}).get("value_usd")
+      if eps and eps > 0:
+        trailing_pe = round(price / eps, 2)
+    except Exception:
+      pass
+
   return {
-      "company_name": info.get("longName", ticker.upper()),
+      "company_name": info.get("longName", symbol),
       "sector": info.get("sector", "N/A"),
-      "current_price": info.get("currentPrice"),
-      "market_cap": info.get("marketCap"),
-      "trailing_pe": info.get("trailingPE"),
-      "forward_pe": info.get("forwardPE"),
+      "current_price": round(price, 2) if price is not None else None,
+      "market_cap": market_cap,
+      "trailing_pe": round(trailing_pe, 2) if trailing_pe is not None else None,
+      "forward_pe": round(forward_pe, 2) if forward_pe is not None else None,
       "debt_to_equity": info.get("debtToEquity"),
       "revenue_growth": info.get("revenueGrowth"),
       "business_summary": info.get("longBusinessSummary", "")[:600],
