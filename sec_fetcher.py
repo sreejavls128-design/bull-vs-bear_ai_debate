@@ -109,24 +109,36 @@ def get_market_data(ticker: str) -> dict:
     except Exception as e:
       print(f"Finnhub fallback error for {symbol}: {e}")
 
-    # 3. Direct HTML fallback for Forward P/E (bypasses Yahoo quoteSummary JSON block)
+  # 3. Direct Finviz + Yahoo HTML fallback for Forward P/E (no API key or crumb needed)
   if forward_pe is None:
+    import re
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        )
+    }
+    # Primary: Finviz quote table (fast, cloud-friendly, clean HTML)
     try:
-      import re
-      stats_url = f"https://yahoo.com{symbol}/key-statistics/"
-      headers = {
-          "User-Agent": (
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-              "AppleWebKit/537.36 (KHTML, like Gecko) "
-              "Chrome/124.0.0.0 Safari/537.36"
-          )
-      }
-      html = requests.get(stats_url, headers=headers, timeout=6).text
-      match = re.search(r"Forward P/E.*?<td[^>]*>([\d,\.]+)</td>", html, re.S)
+      finviz_url = "https://" + "finviz.com" + f"/quote.ashx?t={symbol}"
+      html = requests.get(finviz_url, headers=headers, timeout=6).text
+      match = re.search(r"Forward P/E</td><td[^>]*><b>([\d,\.]+)</b>", html)
       if match:
         forward_pe = float(match.group(1).replace(",", ""))
     except Exception as e:
-      print(f"Forward P/E HTML fallback error for {symbol}: {e}")
+      print(f"Finviz Forward P/E error for {symbol}: {e}")
+
+    # Secondary: Yahoo Finance key-statistics page
+    if forward_pe is None:
+      try:
+        yahoo_url = "https://" + "finance." + "yahoo.com" + f"/quote/{symbol}/key-statistics/"
+        html = requests.get(yahoo_url, headers=headers, timeout=6).text
+        match = re.search(r"Forward P/E.*?<td[^>]*>([\d,\.]+)</td>", html, re.S)
+        if match:
+          forward_pe = float(match.group(1).replace(",", ""))
+      except Exception as e:
+        print(f"Yahoo HTML Forward P/E error for {symbol}: {e}")
 
 
   # 4. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
