@@ -1,6 +1,7 @@
 Bull vs. Bear: Multi-Agent AI Stock Debate
 
 Live App: bull-vs-bear-aidebate.streamlit.app
+
 An interactive financial reasoning application that pits adversarial AI equity analysts (Bull Agent vs. Bear Agent) against each other using verified SEC EDGAR 10-K filings and live valuation data, adjudicated by an independent Judge/Moderator Agent (gemini-2.5-flash).
 
 Key Features
