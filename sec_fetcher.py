@@ -109,35 +109,24 @@ def get_market_data(ticker: str) -> dict:
     except Exception as e:
       print(f"Finnhub fallback error for {symbol}: {e}")
 
-  # 3. Alpha Vantage OVERVIEW fallback for Forward P/E, Sector & Company Name
-  av_key = (
-      st.secrets.get("ALPHAVANTAGE_API_KEY")
-      or st.secrets.get("ALPHA_VANTAGE_API_KEY")
-      or os.environ.get("ALPHAVANTAGE_API_KEY")
-  )
-  if av_key and (forward_pe is None or trailing_pe is None or sector == "N/A"):
+    # 3. Direct HTML fallback for Forward P/E (bypasses Yahoo quoteSummary JSON block)
+  if forward_pe is None:
     try:
-      av_url = "https://" + "www." + "alphavantage.co/query"
-      av = requests.get(
-          av_url,
-          params={"function": "OVERVIEW", "symbol": symbol, "apikey": av_key},
-          timeout=8,
-      ).json()
-
-      if "Information" in av or "Note" in av or "Error Message" in av:
-        print(f"Alpha Vantage API message for {symbol}: {av}")
-
-      if av.get("Name"):
-        company_name = av["Name"]
-      if av.get("Sector") and av["Sector"] not in ("None", ""):
-        sector = av["Sector"]
-      if trailing_pe is None and av.get("TrailingPE") not in (None, "None", "-", "0", "0.0"):
-        trailing_pe = float(av["TrailingPE"])
-      if forward_pe is None and av.get("ForwardPE") not in (None, "None", "-", "0", "0.0"):
-        forward_pe = float(av["ForwardPE"])
+      import re
+      stats_url = f"https://yahoo.com{symbol}/key-statistics/"
+      headers = {
+          "User-Agent": (
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/124.0.0.0 Safari/537.36"
+          )
+      }
+      html = requests.get(stats_url, headers=headers, timeout=6).text
+      match = re.search(r"Forward P/E.*?<td[^>]*>([\d,\.]+)</td>", html, re.S)
+      if match:
+        forward_pe = float(match.group(1).replace(",", ""))
     except Exception as e:
-      print(f"Alpha Vantage fallback error for {symbol}: {e}")
-
+      print(f"Forward P/E HTML fallback error for {symbol}: {e}")
 
 
   # 4. Zero-key Backup: Compute Trailing P/E from Share Price / SEC Diluted EPS
