@@ -80,7 +80,7 @@ def get_market_data(ticker: str) -> dict:
 
   # 2. Finnhub Fallback (if FINNHUB_API_KEY is added to Streamlit Secrets)
   finnhub_key = st.secrets.get("FINNHUB_API_KEY") or os.environ.get("FINNHUB_API_KEY")
-  if finnhub_key and (price is None or trailing_pe is None):
+  if finnhub_key and (price is None or trailing_pe is None or forward_pe is None):
     try:
       if price is None:
         q = requests.get(
@@ -90,7 +90,7 @@ def get_market_data(ticker: str) -> dict:
         if q.get("c"):
           price = q["c"]
 
-      if trailing_pe is None:
+      if trailing_pe is None or forward_pe is None:
         m = (
             requests.get(
                 f"https://finnhub.io{symbol}&metric=all&token={finnhub_key}",
@@ -99,8 +99,8 @@ def get_market_data(ticker: str) -> dict:
             .json()
             .get("metric", {})
         )
-        trailing_pe = m.get("peBasicExclExtraTTM") or trailing_pe
-        forward_pe = m.get("forwardPE") or forward_pe
+        trailing_pe = trailing_pe or m.get("peBasicExclExtraTTM") or m.get("peTTM")
+        forward_pe = forward_pe or m.get("forwardPE")
     except Exception:
       pass
 
